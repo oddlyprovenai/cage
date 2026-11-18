@@ -22,14 +22,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import signals
 import vault
-from seed import seed
+from seed import apply_demo, clear_demo, seed
 
 WEB = Path(__file__).resolve().parent / "web"
 STATIC = {"/": "index.html", "/app.css": "app.css", "/app.js": "app.js", "/charts.js": "charts.js",
           "/engine.js": "engine.js", "/life.js": "life.js",
           "/life-money.js": "life-money.js", "/life-health.js": "life-health.js",
           "/assistant.js": "assistant.js", "/invest.js": "invest.js", "/guide.js": "guide.js",
-          "/trading.js": "trading.js", "/progress.js": "progress.js", "/review.js": "review.js", "/tools.js": "tools.js", "/motion.js": "motion.js", "/icons.js": "icons.js", "/trading-real.js": "trading-real.js", "/longterm.js": "longterm.js", "/results.js": "results.js", "/news.js": "news.js", "/dexui.js": "dexui.js", "/allocui.js": "allocui.js", "/mail.js": "mail.js", "/lifeui.js": "lifeui.js", "/system.js": "system.js", "/brief.js": "brief.js", "/docs.js": "docs.js", "/projstatus.js": "projstatus.js", "/memoryui.js": "memoryui.js", "/prov.js": "prov.js", "/bench.js": "bench.js", "/connect.js": "connect.js"}
+          "/trading.js": "trading.js", "/progress.js": "progress.js", "/review.js": "review.js", "/tools.js": "tools.js", "/motion.js": "motion.js", "/icons.js": "icons.js", "/trading-real.js": "trading-real.js", "/longterm.js": "longterm.js", "/results.js": "results.js", "/news.js": "news.js", "/dexui.js": "dexui.js", "/allocui.js": "allocui.js", "/mail.js": "mail.js", "/lifeui.js": "lifeui.js", "/system.js": "system.js", "/brief.js": "brief.js", "/docs.js": "docs.js", "/projstatus.js": "projstatus.js", "/memoryui.js": "memoryui.js", "/prov.js": "prov.js", "/bench.js": "bench.js", "/connect.js": "connect.js", "/onboarding.js": "onboarding.js"}
 CTYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
           ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 MAX_BODY = 8 * 1024 * 1024
@@ -637,6 +637,8 @@ class H(BaseHTTPRequestHandler):
                                   {"Set-Cookie": f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
             if path == "/api/data":
                 return self._save(body)
+            if path == "/api/demo":
+                return self._demo(body)
             if path == "/api/password":
                 with S.lock:
                     vault.unlock_password(str(body.get("old", "")))  # verifies current
@@ -716,13 +718,39 @@ class H(BaseHTTPRequestHandler):
                 return self._json(409, {"error": "already configured"})
             if not S.setup_token or not hmac.compare_digest(str(body.get("token", "")), S.setup_token):
                 return self._json(403, {"error": "invalid setup code"})
-            data = seed(str(body.get("name") or "you")[:40], vault.HOME / "settings.json")
-            audit(data, "dashboard created")
+            use_demo = bool(body.get("demo"))
+            cur = str(body.get("currency") or "EUR")[:8]
+            data = seed(str(body.get("name") or "you")[:40], vault.HOME / "settings.json", currency=cur, demo=use_demo)
+            audit(data, "dashboard created (demo workspace)" if use_demo else "dashboard created")
             S.dek = vault.create(str(body.get("password", "")), data)
             S.setup_token = None
             SETUP_TOKEN.unlink(missing_ok=True)
             sess = self._new_session()
         return self._json(200, {"ok": True, "csrf": sess["csrf"]}, {"Set-Cookie": sess["cookie"]})
+
+    def _demo(self, body: dict):
+        act = str(body.get("action") or "")
+        try:
+            with S.lock:
+                d = vault.load(S.dek)
+                if act == "load":
+                    apply_demo(d, force=bool(body.get("force")))
+                    audit(d, "demo data loaded")
+                elif act == "clear":
+                    clear_demo(d)
+                    audit(d, "demo data cleared")
+                else:
+                    return self._json(400, {"error": "unknown demo action"})
+                vault.save(S.dek, d)
+                _memory_soon(d)
+                return self._json(200, {
+                    "ok": True,
+                    "data": public(d),
+                    "version": data_version(d),
+                    "updated": int(vault.mtime() // 1_000_000),
+                })
+        except ValueError as exc:
+            return self._json(400, {"error": str(exc)[:200]})
 
     def _login(self, body: dict):
         m = meta()

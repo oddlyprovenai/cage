@@ -150,23 +150,47 @@ function showGate(html) { $("#app").hidden = true; const g = $("#gate"); g.hidde
 function strength(p) { let s = 0; if (p.length >= 12) s++; if (p.length >= 16) s++; if (/[A-Z]/.test(p) && /[a-z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^\w]/.test(p)) s++; return s; }
 
 function gateSetup(token) {
-  showGate(`<form class="card stagger" id="sf"><div class="gate-logo"><img class="logo xl" src="/logo.svg" alt="Cage"></div>
-    <h1>Create your password</h1><p class="muted">Your password encrypts all data on this Mac. It cannot be recovered: keep it safe.</p>
-    <div class="f"><label>Your name</label><input class="in" name="name" value="" placeholder="e.g. Alex" maxlength="40" required autocomplete="given-name"></div>
+  showGate(`<form class="card stagger gate-wide" id="sf"><div class="gate-logo"><img class="logo xl" src="/logo.svg" alt="Cage"></div>
+    <h1>Welcome to Cage</h1><p class="muted">Your password encrypts your vault on this Mac (AES-256-GCM + scrypt). Zero cloud accounts, zero telemetry. Keep your password safe — it cannot be recovered.</p>
+    <div class="f2">
+      <div class="f"><label>Your name</label><input class="in" name="name" value="" placeholder="e.g. Alex" maxlength="40" required autocomplete="given-name"></div>
+      <div class="f"><label>Currency</label><select class="in" name="currency"><option value="EUR">EUR (€)</option><option value="USD">USD ($)</option><option value="GBP">GBP (£)</option></select></div>
+    </div>
     <div class="f"><label>Password (min. 12 characters)</label><input class="in" name="p1" type="password" autocomplete="new-password" required minlength="12"></div>
     <div class="meter"><i id="mt"></i></div>
     <div class="f"><label>Repeat password</label><input class="in" name="p2" type="password" autocomplete="new-password" required></div>
-    <p class="small neg" id="err"></p><button class="btn acc" type="submit">Create password and enter</button></form>`);
+    <div class="f"><label>Starting workspace</label>
+      <div class="ob-modes">
+        <label class="ob-choice on"><input type="radio" name="mode" value="empty" checked><div><b>Start empty (real vault)</b><small class="muted">Clean slate. Nothing fabricated — add your own projects, accounts, or sources step by step.</small></div></label>
+        <label class="ob-choice"><input type="radio" name="mode" value="demo"><div><b>Load sample demo data (fictional)</b><small class="muted">Explore charts, subscriptions, habits, and paper-only investing with labeled (Demo) data. Clearable in one click.</small></div></label>
+      </div>
+    </div>
+    <p class="small neg" id="err"></p><button class="btn acc" type="submit">Create encrypted vault</button></form>`);
   const f = $("#sf");
+  $$(".ob-choice input", f).forEach(r => r.onchange = () => $$(".ob-choice", f).forEach(l => l.classList.toggle("on", $("input", l).checked)));
   f.p1.oninput = () => { const s = strength(f.p1.value), mt = $("#mt"); mt.style.setProperty("--w", s * 20 + "%"); mt.style.setProperty("--c", s < 3 ? "var(--neg)" : s < 4 ? "#E0A33A" : "var(--pos)"); };
   f.onsubmit = async e => {
     e.preventDefault();
     if (f.p1.value !== f.p2.value) return fail("Passwords do not match");
     if (f.p1.value.length < 12) return fail("Minimum 12 characters");
-    try { const r = await api("/api/setup", { body: { token, password: f.p1.value, name: f.name.value }, noGate: true }); st.csrf = r.csrf; history.replaceState(null, "", "/"); await loadAll(); }
+    const demo = f.mode?.value === "demo";
+    try { const r = await api("/api/setup", { body: { token, password: f.p1.value, name: f.name.value, currency: f.currency.value, demo }, noGate: true }); st.csrf = r.csrf; history.replaceState(null, "", "/"); await loadAll(); }
     catch (er) { fail(er.message); }
   };
   const fail = m => { $("#err").textContent = m; f.classList.remove("shake"); void f.offsetWidth; f.classList.add("shake"); };
+}
+
+function gateTokenPrompt() {
+  showGate(`<form class="card stagger gate-wide" id="tf"><div class="gate-logo"><img class="logo xl" src="/logo.svg" alt="Cage"></div>
+    <h1>First-time setup</h1><p class="muted">Your Cage vault has not been created yet. Open <b>Cage.app</b> from your Desktop (or Applications) to continue automatically, or paste the one-time setup code saved on this Mac:</p>
+    <code class="addr">cat ~/.cage/setup-token</code>
+    <div class="f"><label>One-time setup code</label><input class="in" name="tok" placeholder="Paste code from ~/.cage/setup-token" autocomplete="off" required></div>
+    <button class="btn acc" type="submit">Continue to setup</button></form>`);
+  $("#tf").onsubmit = e => {
+    e.preventDefault();
+    const v = e.target.tok.value.trim();
+    if (v) gateSetup(v);
+  };
 }
 
 function gateLogin(msg = "") {
@@ -730,7 +754,7 @@ async function boot() {
   wire();
   const s = await api("/api/state", { noGate: true });
   const tok = (location.hash.match(/setup=([\w-]+)/) || [])[1];
-  if (s.setup) return tok ? gateSetup(tok) : showGate(`<div class="card"><h1>Cage</h1><p class="muted">Dashboard has no password yet. Open it with “Cage” on your Desktop to create one.</p></div>`);
+  if (s.setup) return tok ? gateSetup(tok) : gateTokenPrompt();
   if (s.unlocked) { st.csrf = s.csrf; return loadAll(); }
   gateLogin(s.locked_until ? `Too many attempts. Wait ${s.locked_until}s.` : "");
 }

@@ -67,8 +67,12 @@ git clone https://github.com/oddlyprovenai/cage.git && cd cage && ./install.sh
 ```
 
 This copies Cage to `~/Library/Application Support/Cage/app`, keeps your encrypted data in `~/.cage`, registers an
-on-demand user service on port 8787 and adds `~/Applications/Cage.app` (with an alias on your Desktop). Open the app,
-choose your name and a password, then go to **Connect**. Running `./install.sh` again updates the code and keeps your data.
+on-demand user service on port 8787 and adds `~/Applications/Cage.app` (with an alias on your Desktop). Open the app, choose your name, currency and password, and pick either an **empty vault** or the optional **fictional Demo Workspace** (clearly labeled `(Demo)` sample records you can clear in one click). Running `./install.sh` again updates the code and keeps your data.
+
+Full documentation:
+- **[User Guide](docs/USER-GUIDE.md)** — first-run onboarding, fictional demo mode, module walkthrough, keyboard shortcuts, and backups.
+- **[macOS `.app` & Packaging Guide](docs/MACOS-PACKAGING.md)** — `Cage.app` launcher internals, on-demand `launchd` setup (`0 MB` when closed), `.icns` rebuild, signing/notarization, and `.dmg` packaging.
+- **[Contributing](CONTRIBUTING.md)** — security invariants, CSP rules, and offline test suite.
 
 Optional 24/7 paper agent (prices, news, allocator, monthly re-evaluation; about 25 MB while running): `./install.sh --with-agent`.
 
