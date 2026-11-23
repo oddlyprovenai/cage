@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- generated-by: gemini-ultra -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Cage — Local, Encrypted Life OS for macOS · Oddly Proven Lab</title>
+  <meta name="description" content="Encrypted AES-256-GCM personal dashboard for macOS. 0 MB when closed, ~23 MB open, 127.0.0.1 only, provenance on every number, and a paper-only investing audit.">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand-link" href="#top">
+        <svg class="brand-mark" viewBox="0 0 128 128" role="img" aria-label="Cage logo">
+          <rect width="128" height="128" rx="28" fill="#0E1116"/>
+          <rect x="24" y="84" width="8" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.32"/>
+          <rect x="36" y="72" width="8" height="28" rx="4" fill="#FFFFFF" fill-opacity="0.58"/>
+          <rect x="48" y="60" width="8" height="40" rx="4" fill="#FFFFFF" fill-opacity="0.88"/>
+          <text x="82" y="76" text-anchor="middle" dominant-baseline="middle" font-family="-apple-system, system-ui, sans-serif" font-weight="800" font-size="66" fill="#F0592A">C</text>
+        </svg>
+        <span>Cage</span>
+        <span class="brand-tag">by Oddly Proven Lab</span>
+      </a>
+      <nav class="head-nav" aria-label="Primary">
+        <a href="#screens">Screens</a>
+        <a href="#architecture">Security &amp; RAM</a>
+        <a href="#audit">Paper Audit</a>
+        <a href="#spike">Works with SPIKE</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <span class="eyebrow">Oddly Proven Lab · Apache-2.0 · macOS</span>
+      <h1>A private, encrypted command center on your own Mac.</h1>
+      <p class="hero-lead">Projects, finances, subscriptions, health, a two-tier memory shared with your local AI models, and a paper-trading research notebook that tells you honestly when it has no edge. Everything listens on 127.0.0.1 only.</p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#install">Install in one command</a>
+        <a class="btn btn-ghost" href="https://github.com/oddlyprovenai/cage" rel="noopener noreferrer">View source on GitHub</a>
+      </div>
+
+      <div class="term-card" id="install" role="region" aria-label="One-command macOS installation">
+        <code class="term-code"><span class="term-prompt">lab@mac-studio ~ %</span>git clone https://github.com/oddlyprovenai/cage.git &amp;&amp; cd cage &amp;&amp; ./install.sh</code>
+        <button class="copy-btn" id="copyCmdBtn" type="button">Copy command</button>
+      </div>
+
+      <div class="receipts" aria-label="Verified architecture metrics">
+        <article class="receipt">
+          <span class="receipt-num">0 MB</span>
+          <span class="receipt-lbl">RAM when closed</span>
+          <p class="receipt-sub">On-demand launchd service shuts down after 2 min idle (~23 MB open).</p>
+        </article>
+        <article class="receipt">
+          <span class="receipt-num">127.0.0.1</span>
+          <span class="receipt-lbl">Loopback only</span>
+          <p class="receipt-sub">AES-256-GCM vault wrapped with scrypt, strict CSP, CSRF token, zero telemetry.</p>
+        </article>
+        <article class="receipt">
+          <span class="receipt-num">0.20 DSR</span>
+          <span class="receipt-lbl">Paper trading locked</span>
+          <p class="receipt-sub">In our walk-forward test (42 variants), -0.3% out of sample vs +11.4% buy &amp; hold.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="screens">
+      <h2>Screens (zero personal data)</h2>
+      <p class="section-lead">Real screenshots of a fresh install for the fictional user "Maria". Every numeric card carries a provenance badge showing its source and timestamp.</p>
+
+      <div class="tablist" role="tablist" aria-label="Cage screen previews">
+        <button class="tab-btn" role="tab" type="button" id="tab-today" aria-selected="true" aria-controls="panel-today" tabindex="0">Today</button>
+        <button class="tab-btn" role="tab" type="button" id="tab-memory" aria-selected="false" aria-controls="panel-memory" tabindex="-1">Two-Tier Memory</button>
+        <button class="tab-btn" role="tab" type="button" id="tab-bench" aria-selected="false" aria-controls="panel-bench" tabindex="-1">SPIKE Benchmark</button>
+        <button class="tab-btn" role="tab" type="button" id="tab-connect" aria-selected="false" aria-controls="panel-connect" tabindex="-1">Connect Wizard</button>
+      </div>
+
+      <div class="screen-stage" role="tabpanel" id="panel-today" aria-labelledby="tab-today">
+        <img src="screenshots/today.png" width="1600" height="1111" alt="Cage Today view on a fresh demo install for fictional user Maria with zero connected sources">
+        <div class="screen-caption">
+          <span><b>Today:</b> Daily focus, overdue tasks, milestones, and real recorded monthly income—nothing fabricated.</span>
+          <span class="sim-pill">Mock user "Maria" · Zero personal data</span>
+        </div>
+      </div>
+
+
+
+      <div class="screen-stage" role="tabpanel" id="panel-memory" aria-labelledby="tab-memory" hidden>
+        <img src="screenshots/memory.png" width="1400" height="1113" alt="Cage interactive two-tier AI memory orb">
+        <div class="screen-caption">
+          <span><b>Memory:</b> Shared plain-text project decisions for local models vs. encrypted vault data that never leaves Cage.</span>
+          <span class="sim-pill">Fresh install · demo user "Maria"</span>
+        </div>
+      </div>
+
+      <div class="screen-stage" role="tabpanel" id="panel-bench" aria-labelledby="tab-bench" hidden>
+        <img src="screenshots/benchmark.png" width="1600" height="1111" alt="Cage Benchmark view displaying published SPIKE evaluation gates and confidence intervals">
+        <div class="screen-caption">
+          <span><b>Benchmark:</b> Displays SPIKE specialists vs. base model with confidence intervals and unparsed answer counts.</span>
+          <span class="sim-pill">Published SPIKE results</span>
+        </div>
+      </div>
+
+      <div class="screen-stage" role="tabpanel" id="panel-connect" aria-labelledby="tab-connect" hidden>
+        <img src="screenshots/connect.png" width="1600" height="1111" alt="Cage step-by-step Connect wizard with per-source Test buttons">
+        <div class="screen-caption">
+          <span><b>Connect:</b> Step-by-step setup for optional read-only IMAP mail, private iCal, Reminders, Apple Health, and offsite backups.</span>
+          <span class="sim-pill">Local credentials encrypted in vault</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="architecture">
+      <h2>Built to use 0 MB when you close the tab</h2>
+      <p class="section-lead">Python standard library + <code>cryptography</code>. No Electron wrapper, no background telemetry, and no cloud sync servers.</p>
+
+      <div class="grid-3">
+        <article class="card">
+          <h3>Envelope Encryption</h3>
+          <p>One <code>~/.cage/vault.json</code> encrypted with <code>AES-256-GCM</code>; the Data Encryption Key is wrapped via <code>scrypt</code> from your password and wiped from RAM on lock or idle exit.</p>
+        </article>
+        <article class="card">
+          <h3>Strict Browser Hardening</h3>
+          <p>Loopback <code>Host</code> and <code>Origin</code> validation, <code>HttpOnly; SameSite=Strict</code> cookies, <code>X-Cage-CSRF</code> tokens, and a strict <code>Content-Security-Policy</code> with zero inline scripts.</p>
+        </article>
+        <article class="card">
+          <h3>Verified Daily Backups</h3>
+          <p>Rotates 30 daily encrypted snapshots locally and up to 14 copies on an external drive or iCloud Drive, running an actual decryption check on every backup.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="audit">
+      <div class="audit-box">
+        <div>
+          <span class="audit-badge">LAB RECEIPT · NO FINANCIAL ADVICE</span>
+          <h3>An investing notebook that admits when it loses to an index</h3>
+          <p>Most personal finance dashboards either push affiliate brokers or backtest until something looks green. Cage runs on paper by default, locks real-money modes behind explicit safeguards, and penalizes every variant tried using the deflated Sharpe ratio.</p>
+          <p>In our walk-forward test across 42 variants, nothing beat a passive index after costs—so Cage reports that plainly and stays indexed.</p>
+        </div>
+        <div class="audit-table" aria-label="Walk-forward test summary">
+          <div class="audit-row"><span>Execution mode</span><strong>Paper only (real money locked)</strong></div>
+          <div class="audit-row"><span>Variants evaluated</span><strong>42 (all counted)</strong></div>
+          <div class="audit-row"><span>Best deflated Sharpe</span><strong>0.20</strong></div>
+          <div class="audit-row"><span>Out-of-sample active</span><span class="val-neg">-0.3%</span></div>
+          <div class="audit-row"><span>Buy &amp; hold benchmark</span><span class="val-pos">+11.4%</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="spike">
+      <div class="spike-card">
+        <span class="spike-pill">WORKS WITH SPIKE</span>
+        <h2>Desktop home for local specialist models</h2>
+        <p class="section-lead">Cage pairs with <a href="https://github.com/oddlyprovenai/spike">SPIKE</a> (Apache-2.0), an open-source family of small local specialist models. The Benchmark tab reads SPIKE\'s published results read-only and shows each specialist against its base model; the Assistant can talk to a SPIKE model running locally. Cage pauses local AI calls when free RAM drops below <code>3.0 GB</code>.</p>
+        <div class="cta-row">
+          <a class="btn btn-ghost" href="https://github.com/oddlyprovenai/spike" rel="noopener noreferrer">Explore SPIKE</a>
+          <a class="btn btn-ghost" href="https://x.com/oddlyprovenai" rel="noopener noreferrer">@oddlyprovenai</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-row">
+      <span><strong>Cage</strong> · Apache License 2.0 · Zero trackers, cookies, or third-party scripts.</span>
+      <span>Built in public by <a href="https://github.com/oddlyprovenai">Oddly Proven Lab</a> · <a href="https://x.com/oddlyprovenai">X</a> · <a href="https://www.youtube.com/@oddlyprovenai">YouTube</a></span>
+    </div>
+  </footer>
+</body>
+</html>

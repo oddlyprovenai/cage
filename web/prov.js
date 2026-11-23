@@ -21,8 +21,8 @@ function toMs(ts) {
   return isNaN(t) ? null : t;
 }
 function when(ms) {
-  const d = new Date(ms), n = new Date(), same = d.toDateString() === n.toDateString();
-  return same ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const d = new Date(ms), n = new Date(), same = d.toDateString() === n.toDateString(), L = M.loc ? M.loc() : "en-GB";
+  return same ? d.toLocaleTimeString(L, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleString(L, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 // pure state (also used by tests)
 function state({ ts, kind = "calculo", value, missing, compare } = {}) {

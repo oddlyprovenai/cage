@@ -7,13 +7,13 @@ const { st, $, $$, esc, uid, today, I, VIEWS, BIND, A, money, fdate, P, sum, toa
 const D = () => st.data;
 const CATS = ["Food", "Housing", "Transport", "Leisure", "Health", "Clothing", "Subscriptions", "Education", "Work", "Gifts", "Other"];
 const COLORS = ["#F0592A", "#3E5BDB", "#1E9E5A", "#E0A33A", "#8E5BD9", "#26A6B5", "#D94F8C", "#6B6F78"];
-const pct = v => v === null || v === undefined || !isFinite(v) ? "—" : (100 * v).toFixed(1).replace(".", ",") + " %";
+const pct = v => { if (v === null || v === undefined || !isFinite(v)) return "—"; const s = (100 * v).toFixed(1); return ((M.loc ? M.loc() : "en-US").startsWith("es") ? s.replace(".", ",") : s) + " %"; };
 const catOpts = () => [...new Set([...CATS, ...D().ledger.map(e => e.category).filter(Boolean)])].map(c => [c, c]);
 const accOpts = () => [["", "— No account —"], ...D().accounts.map(a => [a.id, a.name])];
 const acc = id => D().accounts.find(a => a.id === id);
 const CYC = { weekly: "Weekly", monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly" };
 const USE = { "lo uso": "g", poco: "", nada: "" };
-const kcalFmt = v => v === null || v === undefined ? "—" : Math.round(v).toLocaleString("es-ES");
+const kcalFmt = v => v === null || v === undefined ? "—" : Math.round(v).toLocaleString(M.loc ? M.loc() : "en-US");
 
 /* ---------- money: single point to create and delete transactions (adjusts account balance) ---------- */
 function addMove(m) {

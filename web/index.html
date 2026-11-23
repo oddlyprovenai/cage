@@ -41,14 +41,15 @@
 <script src="/guide.js" defer></script>
 </head>
 <body>
+<a class="skip-link" id="skipLink" href="#view">Skip to main content</a>
 <div id="gate" class="gate" hidden></div>
 <div id="app" class="shell" hidden>
   <header class="top">
     <div class="brand pill"><img class="logo" src="/logo.svg" alt=""><b>Cage</b></div>
-    <nav class="tabs pill" id="tabs" aria-label="Sections">
-      <span class="tab-ind" id="tabInd"></span>
+    <nav class="tabs pill" id="tabs" role="tablist" aria-label="Sections">
+      <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
     </nav>
-    <div class="tools pill">
+    <div class="tools pill" role="toolbar" aria-label="Quick actions">
       <button class="ico help-btn" id="btnHelp" title="Guide (?)" aria-label="Guide"></button>
       <button class="ico" id="btnSpend" title="Quick expense (g)" aria-label="Quick expense"></button>
       <button class="ico" id="btnAdd" title="Quick add (n)" aria-label="Quick add"></button>
@@ -56,22 +57,22 @@
       <button class="ico" id="btnBell" title="Notifications" aria-label="Notifications"><i class="dot" id="bellDot" hidden></i></button>
       <button class="ico" id="btnClock" title="Auto-lock" aria-label="Auto-lock"></button>
     </div>
-    <button class="user pill" id="btnUser"><span class="avatar" id="userAv">Y</span><span class="ut"><b id="userName">you</b><small id="userSub">Local and encrypted dashboard</small></span></button>
+    <button class="user pill" id="btnUser" aria-label="Account settings"><span class="avatar" id="userAv" aria-hidden="true">Y</span><span class="ut"><b id="userName">you</b><small id="userSub">Local and encrypted dashboard</small></span></button>
   </header>
-  <aside class="rail">
-    <div class="rail-grp pill" id="themeGrp">
-      <button class="ico" data-theme-set="light" title="Light mode" aria-label="Light mode"></button>
-      <button class="ico" data-theme-set="dark" title="Dark mode" aria-label="Dark mode"></button>
+  <aside class="rail" aria-label="Workspace controls">
+    <div class="rail-grp pill" id="themeGrp" role="group" aria-label="Color theme">
+      <button class="ico" data-theme-set="light" title="Light mode" aria-label="Light mode" aria-pressed="true"></button>
+      <button class="ico" data-theme-set="dark" title="Dark mode" aria-label="Dark mode" aria-pressed="false"></button>
     </div>
-    <div class="rail-grp rail-dark" id="projRail" aria-label="Projects"></div>
-    <div class="rail-grp pill">
+    <div class="rail-grp rail-dark" id="projRail" role="group" aria-label="Projects"></div>
+    <div class="rail-grp pill" role="group" aria-label="Session">
       <button class="ico" id="btnLock" title="Lock" aria-label="Lock"></button>
       <button class="ico" id="btnLogout" title="Log out" aria-label="Log out"></button>
     </div>
   </aside>
-  <main id="view" class="view"></main>
+  <main id="view" class="view" tabindex="-1"></main>
 </div>
-<div id="modal" class="modal" hidden></div>
-<div id="toast" class="toast" hidden></div>
+<div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 </body>
 </html>

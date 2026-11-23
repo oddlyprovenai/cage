@@ -44,7 +44,7 @@ brand/Cage.app/
 
 ### Memory profile
 - **Closed**: `0 MB` (`org.cage.server` is not running; `reaper()` exits after `CAGE_IDLE_EXIT=120` seconds with no active session).
-- **Locked / Open**: `~20 MB` locked, `~23 MB` unlocked (`Python 3` stdlib + `cryptography`).
+- **Open**: `~23 MB` unlocked (`Python 3` stdlib + `cryptography`).
 - **Optional 24/7 Paper Agent (`./install.sh --with-agent`)**: Registers `org.cage.agent.plist` (`~25 MB` while active) for scheduled paper-only market/news snapshots. Real-money execution stays locked off.
 
 ---

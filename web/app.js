@@ -95,13 +95,15 @@ async function doSave1() {
 
 /* ---------------- helpers ---------------- */
 const cur = () => st.data?.profile?.currency || "EUR";
-const money = (v, d = 2) => new Intl.NumberFormat("es-ES", { style: "currency", currency: cur(), maximumFractionDigits: d, minimumFractionDigits: d }).format(v || 0);
-const fdate = s => { if (!s) return ""; const d = new Date(s.length <= 10 ? s + "T00:00:00" : s); return `${d.getDate()} ${MES[d.getMonth()]} ${d.getFullYear()}`; };
+const loc = () => "en-US";  // the interface is English
+const mesAt = m => MES[m];
+const money = (v, d = 2) => new Intl.NumberFormat(loc(), { style: "currency", currency: cur(), maximumFractionDigits: d, minimumFractionDigits: d }).format(v || 0);
+const fdate = s => { if (!s) return ""; const d = new Date(s.length <= 10 ? s + "T00:00:00" : s); return `${d.getDate()} ${mesAt(d.getMonth())} ${d.getFullYear()}`; };
 const P = id => st.data.projects.find(p => p.id === id);
 const projs = () => st.proj === "all" ? st.data.projects : st.data.projects.filter(p => p.id === st.proj);
 const ledger = () => st.data.ledger.filter(e => st.proj === "all" || e.project === st.proj);
 const sum = (a, f) => a.reduce((s, x) => s + (f ? f(x) : x), 0);
-function months(n = 12) { const d = new Date(), r = []; for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); r.push([x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"), MES[x.getMonth()]]); } return r; }
+function months(n = 12) { const d = new Date(), r = []; for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); r.push([x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"), mesAt(x.getMonth())]); } return r; }
 function byMonth(entries, type) { const ms = months(); return ms.map(([k]) => sum(entries.filter(e => e.type === type && e.date.startsWith(k)), e => +e.amount)); }
 const greet = () => { const h = new Date().getHours(); return h < 6 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 const projColor = id => P(id)?.color || "#888";
@@ -116,8 +118,8 @@ function post(root) {
   $$("[data-count]", root).forEach(countUp);
 }
 function countUp(el) {
-  const to = +el.dataset.count, fmt = el.dataset.fmt || "money", t0 = performance.now(), D = 900;
-  const f = v => fmt === "money" ? money(v) : fmt === "int" ? Math.round(v).toLocaleString("es-ES") : (Math.round(v * 10) / 10).toLocaleString("es-ES");
+  const to = +el.dataset.count, fmt = el.dataset.fmt || "money", t0 = performance.now(), D = 900, L = loc();
+  const f = v => fmt === "money" ? money(v) : fmt === "int" ? Math.round(v).toLocaleString(L) : (Math.round(v * 10) / 10).toLocaleString(L);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || el.closest(".no-anim")) { el.textContent = f(to); return; }
   const step = t => { const p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 3); el.textContent = f(to * e); if (p < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
@@ -128,21 +130,32 @@ document.addEventListener("mouseover", e => { const t = e.target.closest?.("[dat
 document.addEventListener("mousemove", e => { if (!tip.hidden) { tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; } });
 
 /* ---------------- modal ---------------- */
+let modalReturnFocus = null;
 function modal(title, fields, onOk, okText = "Save") {
-  const m = $("#modal");
-  m.innerHTML = `<form class="card"><h3>${esc(title)}<button type="button" class="ico" data-x aria-label="Close">✕</button></h3>${fields.map(f => {
-    const v = f.value ?? "";
-    if (f.type === "select") return `<div class="f"><label>${esc(f.label)}</label><select class="in" name="${f.name}">${f.options.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(v) ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select></div>`;
-    if (f.type === "textarea") return `<div class="f"><label>${esc(f.label)}</label><textarea class="in" name="${f.name}">${esc(v)}</textarea></div>`;
-    return `<div class="f"><label>${esc(f.label)}</label><input class="in" name="${f.name}" type="${f.type || "text"}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ""} ${f.req ? "required" : ""} autocomplete="off"></div>`;
-  }).join("")}<div class="row"><button class="btn" type="submit">${esc(okText)}</button><button class="btn ghost" type="button" data-x>Cancel</button></div></form>`;
+  modalReturnFocus = document.activeElement;
+  const m = $("#modal"), tr = k => k;
+  m.innerHTML = `<form class="card"><h3 id="modalTitle">${esc(title)}<button type="button" class="ico" data-x aria-label="${esc(tr("Close"))}">✕</button></h3>${fields.map((f, idx) => {
+    const v = f.value ?? "", fid = `mf_${idx}_${f.name}`;
+    if (f.type === "select") return `<div class="f"><label for="${esc(fid)}">${esc(f.label)}</label><select class="in" id="${esc(fid)}" name="${f.name}">${f.options.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(v) ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select></div>`;
+    if (f.type === "textarea") return `<div class="f"><label for="${esc(fid)}">${esc(f.label)}</label><textarea class="in" id="${esc(fid)}" name="${f.name}">${esc(v)}</textarea></div>`;
+    return `<div class="f"><label for="${esc(fid)}">${esc(f.label)}</label><input class="in" id="${esc(fid)}" name="${f.name}" type="${f.type || "text"}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ""} ${f.req ? "required" : ""} autocomplete="off"></div>`;
+  }).join("")}<div class="row"><button class="btn" type="submit">${esc(okText === "Save" ? tr("Save") : okText)}</button><button class="btn ghost" type="button" data-x>${esc(tr("Cancel"))}</button></div></form>`;
   m.hidden = false;
   const form = $("form", m);
+  const close = () => { m.hidden = true; m.innerHTML = ""; modalReturnFocus?.focus?.(); modalReturnFocus = null; };
   form.onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(form)); if (onOk(o) !== false) close(); };
-  const close = () => { m.hidden = true; m.innerHTML = ""; };
   $$("[data-x]", m).forEach(b => b.onclick = close);
   m.onclick = e => { if (e.target === m) close(); };
-  setTimeout(() => $("input,select,textarea", form)?.focus(), 50);
+  m.onkeydown = e => {
+    if (e.key === "Escape") { e.stopPropagation(); close(); return; }
+    if (e.key !== "Tab") return;
+    const fcs = $$("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])", m);
+    if (!fcs.length) return;
+    const first = fcs[0], last = fcs[fcs.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  setTimeout(() => $("input,select,textarea,button", form)?.focus(), 50);
 }
 
 /* ---------------- gate (setup / login) ---------------- */
@@ -153,19 +166,19 @@ function gateSetup(token) {
   showGate(`<form class="card stagger gate-wide" id="sf"><div class="gate-logo"><img class="logo xl" src="/logo.svg" alt="Cage"></div>
     <h1>Welcome to Cage</h1><p class="muted">Your password encrypts your vault on this Mac (AES-256-GCM + scrypt). Zero cloud accounts, zero telemetry. Keep your password safe — it cannot be recovered.</p>
     <div class="f2">
-      <div class="f"><label>Your name</label><input class="in" name="name" value="" placeholder="e.g. Alex" maxlength="40" required autocomplete="given-name"></div>
-      <div class="f"><label>Currency</label><select class="in" name="currency"><option value="EUR">EUR (€)</option><option value="USD">USD ($)</option><option value="GBP">GBP (£)</option></select></div>
+      <div class="f"><label for="sfName">Your name</label><input class="in" id="sfName" name="name" value="" placeholder="e.g. Alex" maxlength="40" required autocomplete="given-name"></div>
+      <div class="f"><label for="sfCur">Currency</label><select class="in" id="sfCur" name="currency"><option value="EUR">EUR (€)</option><option value="USD">USD ($)</option><option value="GBP">GBP (£)</option></select></div>
     </div>
-    <div class="f"><label>Password (min. 12 characters)</label><input class="in" name="p1" type="password" autocomplete="new-password" required minlength="12"></div>
-    <div class="meter"><i id="mt"></i></div>
-    <div class="f"><label>Repeat password</label><input class="in" name="p2" type="password" autocomplete="new-password" required></div>
-    <div class="f"><label>Starting workspace</label>
+    <div class="f"><label for="sfP1">Password (min. 12 characters)</label><input class="in" id="sfP1" name="p1" type="password" autocomplete="new-password" required minlength="12"></div>
+    <div class="meter" aria-hidden="true"><i id="mt"></i></div>
+    <div class="f"><label for="sfP2">Repeat password</label><input class="in" id="sfP2" name="p2" type="password" autocomplete="new-password" required></div>
+    <div class="f" role="radiogroup" aria-labelledby="sfMode"><label id="sfMode">Starting workspace</label>
       <div class="ob-modes">
         <label class="ob-choice on"><input type="radio" name="mode" value="empty" checked><div><b>Start empty (real vault)</b><small class="muted">Clean slate. Nothing fabricated — add your own projects, accounts, or sources step by step.</small></div></label>
         <label class="ob-choice"><input type="radio" name="mode" value="demo"><div><b>Load sample demo data (fictional)</b><small class="muted">Explore charts, subscriptions, habits, and paper-only investing with labeled (Demo) data. Clearable in one click.</small></div></label>
       </div>
     </div>
-    <p class="small neg" id="err"></p><button class="btn acc" type="submit">Create encrypted vault</button></form>`);
+    <p class="small neg" id="err" role="alert" aria-live="assertive"></p><button class="btn acc" type="submit">Create encrypted vault</button></form>`);
   const f = $("#sf");
   $$(".ob-choice input", f).forEach(r => r.onchange = () => $$(".ob-choice", f).forEach(l => l.classList.toggle("on", $("input", l).checked)));
   f.p1.oninput = () => { const s = strength(f.p1.value), mt = $("#mt"); mt.style.setProperty("--w", s * 20 + "%"); mt.style.setProperty("--c", s < 3 ? "var(--neg)" : s < 4 ? "#E0A33A" : "var(--pos)"); };
@@ -195,10 +208,11 @@ function gateTokenPrompt() {
 
 function gateLogin(msg = "") {
   st.data = null; st.csrf = "";
+  const tr = k => k;
   showGate(`<form class="card stagger" id="lf"><div class="gate-logo"><img class="logo xl" src="/logo.svg" alt="Cage"></div>
-    <h1>Cage</h1><p class="muted">Private dashboard. Encrypted data on this Mac.</p>
-    <div class="f"><label>Password</label><input class="in" name="p" type="password" autocomplete="current-password" required autofocus></div>
-    <p class="small neg" id="err">${esc(msg)}</p><button class="btn acc" type="submit">${I.lock.replace("<svg", '<svg width="15"')} Unlock</button></form>`);
+    <h1>Cage</h1><p class="muted">${esc(tr("Private dashboard. Encrypted data on this Mac."))}</p>
+    <div class="f"><label for="lfPwd">${esc(tr("Password"))}</label><input class="in" id="lfPwd" name="p" type="password" autocomplete="current-password" required autofocus></div>
+    <p class="small neg" id="err" role="alert" aria-live="assertive">${esc(msg)}</p><button class="btn acc" type="submit">${I.lock.replace("<svg", '<svg width="15" aria-hidden="true"')} ${esc(tr("Unlock"))}</button></form>`);
   const f = $("#lf"); setTimeout(() => f.p.focus(), 60);
   f.onsubmit = async e => {
     e.preventDefault();
@@ -229,10 +243,32 @@ function normalize(d) {
 
 /* ---------------- shell ---------------- */
 function shell() {
-  const nav = $("#tabs");
+  const nav = $("#tabs"), tabLabel = (id, l) => l;
   $$(".tab", nav).forEach(b => b.remove());
-  TABS.forEach(([id, l]) => { const b = document.createElement("button"); b.className = "tab"; b.dataset.tab = id; b.textContent = l; b.onclick = () => go(id); nav.appendChild(b); });
-  $("#btnAdd").innerHTML = I.plus; $("#btnHelp").textContent = "?"; $("#btnSpend").innerHTML = I.down; $("#btnSearch").innerHTML = I.search; $("#btnBell").insertAdjacentHTML("afterbegin", I.bell); $("#btnClock").innerHTML = I.clock;
+  TABS.forEach(([id, l]) => {
+    const b = document.createElement("button");
+    b.className = "tab"; b.type = "button"; b.role = "tab"; b.dataset.tab = id;
+    b.setAttribute("aria-selected", String(id === st.tab));
+    b.tabIndex = id === st.tab ? 0 : -1;
+    b.textContent = tabLabel(id, l);
+    b.onclick = () => go(id);
+    nav.appendChild(b);
+  });
+  nav.onkeydown = e => {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+    const tabs = $$(".tab", nav); if (!tabs.length) return;
+    e.preventDefault();
+    let idx = tabs.findIndex(x => x.dataset.tab === st.tab);
+    if (e.key === "ArrowRight") idx = (idx + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") idx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") idx = 0;
+    else if (e.key === "End") idx = tabs.length - 1;
+    tabs[idx].focus();
+    go(tabs[idx].dataset.tab);
+  };
+  $("#btnAdd").innerHTML = I.plus; $("#btnHelp").textContent = "?"; $("#btnSpend").innerHTML = I.down; $("#btnSearch").innerHTML = I.search;
+  const dot = $("#bellDot"); $("#btnBell").innerHTML = I.bell; if (dot) $("#btnBell").appendChild(dot);
+  $("#btnClock").innerHTML = I.clock;
   $('[data-theme-set="light"]').innerHTML = I.sun; $('[data-theme-set="dark"]').innerHTML = I.moon;
   $("#btnLock").innerHTML = I.lock; $("#btnLogout").innerHTML = I.out;
   const ini = ((st.data.profile.name || "C").match(/[\p{L}\p{N}]/u) || ["C"])[0].toUpperCase();
@@ -241,15 +277,20 @@ function shell() {
   rail(); themeBtns(); bell();
 }
 function rail() {
-  const r = $("#projRail");
-  r.innerHTML = `<button class="pj ${st.proj === "all" ? "on" : ""}" data-p="all" data-tip="All projects">${I.grid}</button>` +
-    st.data.projects.map(p => `<button class="pj ${st.proj === p.id ? "on" : ""}" data-p="${esc(p.id)}" data-tip="${esc(p.name)}">${esc(p.letter || p.name[0])}<i data-c="${esc(p.color)}"></i></button>`).join("");
+  const r = $("#projRail"), allTip = "All projects";
+  r.innerHTML = `<button class="pj ${st.proj === "all" ? "on" : ""}" type="button" data-p="all" data-tip="${esc(allTip)}" aria-label="${esc(allTip)}" aria-pressed="${st.proj === "all"}">${I.grid}</button>` +
+    st.data.projects.map(p => `<button class="pj ${st.proj === p.id ? "on" : ""}" type="button" data-p="${esc(p.id)}" data-tip="${esc(p.name)}" aria-label="${esc(p.name)}" aria-pressed="${st.proj === p.id}">${esc(p.letter || p.name[0])}<i data-c="${esc(p.color)}"></i></button>`).join("");
   $$(".pj", r).forEach(b => b.onclick = () => { st.proj = b.dataset.p; rail(); render(); });
   post(r);
 }
 function moveInd(instant) {
   const on = $(`.tab[data-tab="${st.tab}"]`), ind = $("#tabInd");
-  $$(".tab").forEach(t => t.classList.toggle("on", t === on));
+  $$(".tab").forEach(t => {
+    const sel = t === on;
+    t.classList.toggle("on", sel);
+    t.setAttribute("aria-selected", String(sel));
+    t.tabIndex = sel ? 0 : -1;
+  });
   if (!on) return;
   if (instant) ind.style.transition = "none";
   ind.classList.add("blur");
@@ -272,7 +313,14 @@ function overdue() { const t = today(); return st.data.projects.flatMap(p => p.t
 
 /* theme with circular reveal like the video */
 function getTheme() { try { return localStorage.getItem("cage-theme") || "light"; } catch { return "light"; } }
-function themeBtns() { const t = document.documentElement.dataset.theme || "light"; $$("[data-theme-set]").forEach(b => b.classList.toggle("on", b.dataset.themeSet === t)); }
+function themeBtns() {
+  const t = document.documentElement.dataset.theme || "light";
+  $$("[data-theme-set]").forEach(b => {
+    const on = b.dataset.themeSet === t;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
 function setTheme(t, ev) {
   if ((document.documentElement.dataset.theme || "light") === t) return;
   const apply = () => { document.documentElement.dataset.theme = t; themeBtns(); try { localStorage.setItem("cage-theme", t); } catch {} };
@@ -317,7 +365,7 @@ const HOOKS = { hoy: () => "", proyecto: () => "", afterLoad: () => {}, chatExtr
 const VIEWS = {
   hoy() {
     const f = focus(), N = st.notes, d = new Date();
-    const fecha = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    const fecha = d.toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "long" });
     const total = f.late.length + f.dueToday.length + f.doing.length;
     const lastInc = ledger().filter(e => e.type === "income").at(-1)?.date || null;
     return head(`${greet()}, ${esc(st.data.profile.name)}`, `${fecha.charAt(0).toUpperCase() + fecha.slice(1)} · focus of ${esc(scopeName())}`,
@@ -437,22 +485,24 @@ const VIEWS = {
   },
 
   cuenta() {
-    const s = st.data.settings, A = st.data.audit.slice().reverse().slice(0, 40);
-    return head("Account", "Profile, security, local AI, and activity log.") +
+    const s = st.data.settings, A = st.data.audit.slice().reverse().slice(0, 40), tr = k => k;
+    return head(tr("Account"), tr("Profile, security, local AI, and activity log.")) +
     `<div class="grid g-ov stagger">
-      <div class="card span2" data-noprov="profile settings"><h3>Profile</h3><div class="row"><span class="avatar">${esc(st.data.profile.name[0] || "U").toUpperCase()}</span><b class="mid">${esc(st.data.profile.name)}</b></div><br>
-        <div class="f"><label>Name</label><input class="in" id="pfName" value="${esc(st.data.profile.name)}" maxlength="40"></div>
-        <div class="f"><label>Currency</label><select class="in" id="pfCur">${["EUR", "USD", "GBP"].map(c => `<option ${c === cur() ? "selected" : ""}>${c}</option>`).join("")}</select></div></div>
-      <div class="card span2" data-noprov="security settings"><h3>Security</h3>
-        <div class="li"><div class="t"><b>AES-256-GCM encryption</b><small>Key derived with scrypt. Only on this Mac.</small></div><span class="tg on"></span></div>
-        <div class="li"><div class="t"><b>Claude access</b><small>Allows Claude to configure dashboard, AI, and data (revocable).</small></div><button class="tg acc ${st.agent ? "on" : ""}" id="tgAgent" aria-label="Claude access"></button></div>
-        <div class="li"><div class="t"><b>Auto-lock</b><small>Inactivity minutes</small></div><input class="in" id="idleMin" type="number" min="1" max="240" value="${s.idle_minutes}"></div>
-        <br><div class="row wrap"><button class="btn" data-act="pwd">Change password</button><button class="btn ghost" data-act="export">Export encrypted backup</button></div></div>
-      <div class="card span2" data-noprov="local AI settings"><h3>Local AI</h3>
-        <div class="f"><label>Endpoint (127.0.0.1 / localhost only)</label><input class="in" id="aiEp" value="${esc(s.ai.endpoint)}"></div>
-        <div class="f"><label>Model (optional)</label><input class="in" id="aiModel" value="${esc(s.ai.model || "")}" placeholder="e.g. spike-core"></div>
-        <div class="row"><button class="btn" data-act="aisave">Save and test</button><span class="small ${st.aiStatus?.ok ? "pos" : "neg"}">${st.aiStatus ? (st.aiStatus.ok ? "Connected" : "No connection") : ""}</span></div></div>
-      <div class="card span6"><h3>Activity log ${prov({ src: "server log", ts: A[0]?.ts || null, kind: "calculo" })}</h3><div class="list">${A.map(a => `<div class="li"><span class="lic">${I.shield}</span><div class="t"><b>${esc(a.event)}</b><small>${new Date(a.ts * 1000).toLocaleString("en-GB")}</small></div></div>`).join("")}</div></div>
+      <div class="card span2" data-noprov="profile settings"><h3>${esc(tr("Profile"))}</h3><div class="row"><span class="avatar" aria-hidden="true">${esc(st.data.profile.name[0] || "U").toUpperCase()}</span><b class="mid">${esc(st.data.profile.name)}</b></div><br>
+        <div class="f"><label for="pfName">${esc(tr("Name"))}</label><input class="in" id="pfName" value="${esc(st.data.profile.name)}" maxlength="40"></div>
+        <div class="f2">
+          <div class="f"><label for="pfCur">${esc(tr("Currency"))}</label><select class="in" id="pfCur">${["EUR", "USD", "GBP"].map(c => `<option ${c === cur() ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+        </div></div>
+      <div class="card span2" data-noprov="security settings"><h3>${esc(tr("Security"))}</h3>
+        <div class="li"><div class="t"><b>AES-256-GCM encryption</b><small>Key derived with scrypt. Only on this Mac.</small></div><span class="tg on" aria-hidden="true"></span></div>
+        <div class="li"><div class="t"><b>Claude access</b><small>Allows Claude to configure dashboard, AI, and data (revocable).</small></div><button class="tg acc ${st.agent ? "on" : ""}" type="button" role="switch" aria-checked="${Boolean(st.agent)}" id="tgAgent" aria-label="Claude access"></button></div>
+        <div class="li"><div class="t"><b><label for="idleMin">Auto-lock</label></b><small>Inactivity minutes</small></div><input class="in" id="idleMin" type="number" min="1" max="240" value="${s.idle_minutes}"></div>
+        <br><div class="row wrap"><button class="btn" type="button" data-act="pwd">${esc(tr("Change password"))}</button><button class="btn ghost" type="button" data-act="export">${esc(tr("Export encrypted backup"))}</button></div></div>
+      <div class="card span2" data-noprov="local AI settings"><h3>${esc(tr("Local AI"))}</h3>
+        <div class="f"><label for="aiEp">Endpoint (127.0.0.1 / localhost only)</label><input class="in" id="aiEp" value="${esc(s.ai.endpoint)}"></div>
+        <div class="f"><label for="aiModel">Model (optional)</label><input class="in" id="aiModel" value="${esc(s.ai.model || "")}" placeholder="e.g. spike-core"></div>
+        <div class="row"><button class="btn" type="button" data-act="aisave">${esc(tr("Save and test"))}</button><span class="small ${st.aiStatus?.ok ? "pos" : "neg"}">${st.aiStatus ? (st.aiStatus.ok ? tr("Connected") : tr("No connection")) : ""}</span></div></div>
+      <div class="card span6"><h3>${esc(tr("Activity log"))} ${prov({ src: "server log", ts: A[0]?.ts || null, kind: "calculo" })}</h3><div class="list">${A.map(a => `<div class="li"><span class="lic">${I.shield}</span><div class="t"><b>${esc(a.event)}</b><small>${new Date(a.ts * 1000).toLocaleString(loc())}</small></div></div>`).join("")}</div></div>
     </div>`;
   },
 };
@@ -699,7 +749,7 @@ const BIND = {
   },
   cuenta(v) {
     $("#pfName", v).onchange = e => { st.data.profile.name = e.target.value.trim() || "you"; save(); shell(); };
-    $("#pfCur", v).onchange = e => { st.data.profile.currency = e.target.value; save(); };
+    $("#pfCur", v).onchange = e => { st.data.profile.currency = e.target.value; save(); render(true); };
     $("#idleMin", v).onchange = e => { st.data.settings.idle_minutes = Math.max(1, Math.min(240, +e.target.value || 15)); save(); };
     $("#tgAgent", v).onclick = async () => { try { const r = await api("/api/agent", { body: { enabled: !st.agent } }); st.agent = r.agent; toast(st.agent ? "Claude can configure the dashboard" : "Claude access revoked"); render(); } catch (e) { toast(e.message); } };
   },
@@ -759,7 +809,7 @@ async function boot() {
   gateLogin(s.locked_until ? `Too many attempts. Wait ${s.locked_until}s.` : "");
 }
 // life.js (finances, subscriptions, health) registers here before boot
-window.Cage = { api, st, $, $$, esc, uid, today, MES, I, TABS, VIEWS, BIND, A, money, fdate, P, projs, sum, months, toast, modal,
-  HOOKS, normalize, save, doSave, render, rail, go, head, empty, post, cur, bars, line, spark, donut, fmtK, taskRow, goalsCard };
+window.Cage = { api, st, $, $$, esc, uid, today, MES, I, TABS, VIEWS, BIND, A, money, fdate, loc, P, projs, sum, months, toast, modal,
+  HOOKS, normalize, save, doSave, render, shell, rail, go, head, empty, post, cur, bars, line, spark, donut, fmtK, taskRow, goalsCard };
 addEventListener("DOMContentLoaded", boot);
 })();

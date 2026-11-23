@@ -572,3 +572,8 @@ details.round summary{cursor:pointer;font-size:13.5px}
 .demo-copy p{margin:0}
 @media (max-width:1100px){.ob-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.ob-grid{grid-template-columns:1fr}}
+/* WCAG 2.2 AA accessibility: skip link & high-contrast keyboard focus rings (U2) */
+.skip-link{position:fixed;top:-60px;left:18px;z-index:200;padding:10px 18px;border-radius:999px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none;box-shadow:var(--sh);transition:top .2s var(--ease)}
+.skip-link:focus{top:14px;outline:3px solid var(--ink);outline-offset:2px}
+:is(button,a,[role="tab"],[role="switch"],.ck,.tg,.pj,.chip,.pal-r):focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
+#view:focus{outline:none}
