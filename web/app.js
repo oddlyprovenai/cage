@@ -486,6 +486,7 @@ const VIEWS = {
 
   cuenta() {
     const s = st.data.settings, A = st.data.audit.slice().reverse().slice(0, 40), tr = k => k;
+    const aiModels = st.aiStatus?.ok && Array.isArray(st.aiStatus.models) ? st.aiStatus.models : [];
     return head(tr("Account"), tr("Profile, security, local AI, and activity log.")) +
     `<div class="grid g-ov stagger">
       <div class="card span2" data-noprov="profile settings"><h3>${esc(tr("Profile"))}</h3><div class="row"><span class="avatar" aria-hidden="true">${esc(st.data.profile.name[0] || "U").toUpperCase()}</span><b class="mid">${esc(st.data.profile.name)}</b></div><br>
@@ -500,7 +501,8 @@ const VIEWS = {
         <br><div class="row wrap"><button class="btn" type="button" data-act="pwd">${esc(tr("Change password"))}</button><button class="btn ghost" type="button" data-act="export">${esc(tr("Export encrypted backup"))}</button></div></div>
       <div class="card span2" data-noprov="local AI settings"><h3>${esc(tr("Local AI"))}</h3>
         <div class="f"><label for="aiEp">Endpoint (127.0.0.1 / localhost only)</label><input class="in" id="aiEp" value="${esc(s.ai.endpoint)}"></div>
-        <div class="f"><label for="aiModel">Model (optional)</label><input class="in" id="aiModel" value="${esc(s.ai.model || "")}" placeholder="e.g. spike-core"></div>
+        <div class="f"><label for="aiModel">Model (optional)</label><input class="in" id="aiModel" value="${esc(s.ai.model || "")}" placeholder="e.g. spike-core"${aiModels.length ? ' list="aiModelsList"' : ""}>
+          ${aiModels.length ? `<datalist id="aiModelsList">${aiModels.map(model => `<option value="${esc(model)}"></option>`).join("")}</datalist>` : ""}</div>
         <div class="row"><button class="btn" type="button" data-act="aisave">${esc(tr("Save and test"))}</button><span class="small ${st.aiStatus?.ok ? "pos" : "neg"}">${st.aiStatus ? (st.aiStatus.ok ? tr("Connected") : tr("No connection")) : ""}</span></div></div>
       <div class="card span6"><h3>${esc(tr("Activity log"))} ${prov({ src: "server log", ts: A[0]?.ts || null, kind: "calculo" })}</h3><div class="list">${A.map(a => `<div class="li"><span class="lic">${I.shield}</span><div class="t"><b>${esc(a.event)}</b><small>${new Date(a.ts * 1000).toLocaleString(loc())}</small></div></div>`).join("")}</div></div>
     </div>`;
