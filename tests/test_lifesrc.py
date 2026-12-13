@@ -50,3 +50,26 @@ def test_health_import(tmp_path):
     assert lifesrc.find_export(tmp_path) == z
     d = lifesrc.import_health(z)["days"][today]
     assert d["steps"] == 7500 and d["kg"] == 72.4 and d["sleep_h"] == 7.0  # sueño: la fuente con más horas, sin sumar las dos
+
+
+def test_ics_named_zone_and_folded_summary_across_dst():
+    text = "\r\n".join([
+        "BEGIN:VEVENT", 'DTSTART;VALUE=DATE-TIME;TZID="Europe/Madrid":20261024T093000',
+        "DTEND;TZID=Europe/Madrid:20261024T100000", "SUMMARY:Weekly ",
+        "\tmeeting", "RRULE:FREQ=DAILY;UNTIL=20261025T083000Z", "END:VEVENT",
+    ])
+    events = lifesrc.parse_ics(text, now=dt.datetime(2026, 10, 23))
+    # Madrid switches from UTC+2 to UTC+1 between these two occurrences.
+    starts = [dt.datetime(2026, 10, 24, 7, 30, tzinfo=dt.timezone.utc),
+              dt.datetime(2026, 10, 25, 8, 30, tzinfo=dt.timezone.utc)]
+    assert len(events) == len(starts)
+    for event, start in zip(events, starts):
+        assert event["title"] == "Weekly meeting" and not event["allday"]
+        assert event["start"] == start.astimezone().replace(tzinfo=None).isoformat(timespec="minutes")
+        end = start + dt.timedelta(minutes=30)
+        assert event["end"] == end.astimezone().replace(tzinfo=None).isoformat(timespec="minutes")
+
+
+def test_ics_unknown_zone_is_floating_and_dates_stay_all_day():
+    assert lifesrc._parse_dt("20261124T093000", "TZID=Unknown Standard Time") == (dt.datetime(2026, 11, 24, 9, 30), False)
+    assert lifesrc._parse_dt("20261124", "TZID=Europe/Madrid;VALUE=DATE") == (dt.datetime(2026, 11, 24), True)
