@@ -14,6 +14,7 @@ import re
 import subprocess
 import zipfile
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 # ---------------------------------------------------------------- calendar (.ics)
 def _unfold(text: str) -> list[str]:
@@ -28,12 +29,21 @@ def _unfold(text: str) -> list[str]:
 
 def _parse_dt(v: str, params: str) -> tuple[dt.datetime, bool]:
     v = v.strip()
-    if "VALUE=DATE" in params or re.fullmatch(r"\d{8}", v):
+    options = {}
+    for param in params.split(";"):
+        key, _, value = param.partition("=")
+        options[key.upper()] = value.strip('"')
+    if options.get("VALUE", "").upper() == "DATE" or re.fullmatch(r"\d{8}", v):
         return dt.datetime.strptime(v[:8], "%Y%m%d"), True
     utc = v.endswith("Z")
     d = dt.datetime.strptime(v.rstrip("Z")[:15], "%Y%m%dT%H%M%S")
     if utc:
-        d = d.replace(tzinfo=dt.timezone.utc).astimezone().replace(tzinfo=None)  # to local Mac time
+        d = d.replace(tzinfo=dt.timezone.utc)
+    elif options.get("TZID"):
+        try:
+            d = d.replace(tzinfo=ZoneInfo(options["TZID"]))
+        except (ZoneInfoNotFoundError, ValueError):
+            pass  # An unrecognized zone is treated as a floating local time.
     return d, False
 
 
@@ -57,18 +67,31 @@ def parse_ics(text: str, days: int = 45, now: dt.datetime | None = None) -> list
             continue
         try:
             start, allday = _parse_dt(*e["DTSTART"])
-            fin = _parse_dt(*e["DTEND"])[0] if "DTEND" in e else start + dt.timedelta(hours=0 if allday else 1)
+            duration = dt.timedelta(hours=0 if allday else 1)
+            if "DTEND" in e:
+                fin = _parse_dt(*e["DTEND"])[0]
+                if start.tzinfo or fin.tzinfo:
+                    duration = fin.astimezone(dt.timezone.utc) - start.astimezone(dt.timezone.utc)
+                else:
+                    duration = fin - start
         except ValueError:
             continue
         title = e.get("SUMMARY", ("(untitled)", ""))[0].replace("\\,", ",").replace("\\n", " ")[:160]
         loc = e.get("LOCATION", ("", ""))[0].replace("\\,", ",")[:120]
         for s in _expand(start, e.get("RRULE", ("", ""))[0], now - dt.timedelta(days=1), end):
-            out.append({"start": s.isoformat(timespec="minutes"), "end": (s + (fin - start)).isoformat(timespec="minutes"),
+            if s.tzinfo:
+                local_start = s.astimezone().replace(tzinfo=None)
+                local_end = (s.astimezone(dt.timezone.utc) + duration).astimezone().replace(tzinfo=None)
+            else:
+                local_start, local_end = s, s + duration
+            out.append({"start": local_start.isoformat(timespec="minutes"), "end": local_end.isoformat(timespec="minutes"),
                         "allday": allday, "title": title, "where": loc})
     return sorted(out, key=lambda x: x["start"])[:300]
 
 
 def _expand(start, rrule, lo, hi):
+    if start.tzinfo:
+        lo, hi = lo.astimezone(start.tzinfo), hi.astimezone(start.tzinfo)
     if not rrule:
         return [start] if lo <= start <= hi else []
     r = dict(p.split("=", 1) for p in rrule.split(";") if "=" in p)
@@ -79,6 +102,10 @@ def _expand(start, rrule, lo, hi):
     if "UNTIL" in r:
         try:
             until = _parse_dt(r["UNTIL"], "")[0]
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=start.tzinfo)
+            elif start.tzinfo is None:
+                until = until.astimezone().replace(tzinfo=None)
         except ValueError:
             pass
     out, s, k = [], start, 0
