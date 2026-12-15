@@ -91,15 +91,21 @@ BIND.salud = v => {
 };
 
 // ---------------------------------------------------------------- Finanzas: importar extracto bancario CSV (en el navegador)
-function parseCSV(text) {
+function delimiterOf(text) {
   const first = text.split(/\r?\n/).find(l => l.trim()) || "";
-  const sep = [";", ",", "\t"].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  return [";", ",", "\t"].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+}
+function parseCSV(text, sep = delimiterOf(text), headerOnly = false) {
   const rows = [];
   let cur = [], f = "", q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"' && text[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; }
-    else if (c === '"') q = true; else if (c === sep) { cur.push(f); f = ""; } else if (c === "\n") { cur.push(f); rows.push(cur); cur = []; f = ""; } else if (c !== "\r") f += c;
+    else if (c === '"') q = true; else if (c === sep) { cur.push(f); f = ""; } else if (c === "\n") {
+      cur.push(f);
+      if (headerOnly && cur.some(x => x.trim())) return [cur];
+      rows.push(cur); cur = []; f = "";
+    } else if (c !== "\r") f += c;
   }
   if (f || cur.length) { cur.push(f); rows.push(cur); }
   return rows.filter(r => r.some(x => x.trim()));
@@ -107,11 +113,11 @@ function parseCSV(text) {
 const num = s => { s = String(s).replace(/[€\s]/g, ""); if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", "."); else s = s.replace(/,/g, ""); const v = parseFloat(s); return isFinite(v) ? v : null; };
 const dateOf = s => { s = String(s).trim(); let m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/); if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : null; };
 function mapRows(rows) {
-  const hi = rows.findIndex(r => r.some(x => /fecha|date/i.test(x)) && r.some(x => /importe|amount|cantidad|cargo|abono/i.test(x)));
+  const hi = rows.findIndex(r => r.some(x => /fecha|date/i.test(x)) && r.some(x => /importe|amount|cantidad|cargo|abono|debe|haber|d[eé]bit|cr[eé]dit/i.test(x)));
   if (hi < 0) throw new Error("Could not find Date and Amount columns in the CSV");
   const h = rows[hi].map(x => x.trim().toLowerCase());
-  const cd = h.findIndex(x => /fecha( valor| operaci[oó]n)?|date/.test(x)), cc = h.findIndex(x => /concepto|descripci|description|detalle|movimiento/.test(x));
-  const ca = h.findIndex(x => /^importe|amount|cantidad/.test(x)), cch = h.findIndex(x => /cargo|debe|d[eé]bito/.test(x)), cab = h.findIndex(x => /abono|haber|cr[eé]dito/.test(x));
+  const cd = h.findIndex(x => /fecha( valor| operaci[oó]n)?|date/.test(x)), cc = h.findIndex(x => /concepto|descripci|description|detalle|movimiento|payee/.test(x));
+  const ca = h.findIndex(x => /^importe|amount|cantidad/.test(x)), cch = h.findIndex(x => /cargo|debe|d[eé]bito?\b/.test(x)), cab = h.findIndex(x => /abono|haber|cr[eé]dito?\b/.test(x));
   return rows.slice(hi + 1).map(r => {
     let amt = ca >= 0 ? num(r[ca]) : null;
     if (amt === null && (cch >= 0 || cab >= 0)) amt = (num(r[cab]) || 0) - Math.abs(num(r[cch]) || 0);
@@ -119,31 +125,145 @@ function mapRows(rows) {
     return d && amt !== null && amt !== 0 ? { date: d, amount: amt, note: (r[cc] || "").trim().slice(0, 120) } : null;
   }).filter(Boolean);
 }
+function resolveColumns(header, preset) {
+  if (!preset.date || !(preset.amount || (preset.debit && preset.credit)) ||
+      (preset.amount && (preset.debit || preset.credit))) {
+    throw new Error("Choose a date and either one amount column or both debit and credit.");
+  }
+  const names = header.map(s => s.trim().toLowerCase()), columns = {};
+  for (const key of ["date", "amount", "debit", "credit", "note"]) {
+    if (!preset[key]) continue;
+    const name = preset[key].trim().toLowerCase();
+    const matches = names.flatMap((s, i) => s === name ? [i] : []);
+    if (!matches.length) throw new Error('"' + preset[key] + '" is missing. Please remap the columns.');
+    if (matches.length > 1) {
+      const positions = matches.map(i => i + 1).join(" and ");
+      throw new Error('"' + preset[key] + '" matches CSV columns ' + positions + '. Please remap the columns.');
+    }
+    if (Object.values(columns).includes(matches[0])) throw new Error("Choose different columns for each field.");
+    columns[key] = matches[0];
+  }
+  return columns;
+}
+
+function readStatement(text, preset) {
+  if (!preset) return mapRows(parseCSV(text));
+  // Check only the header first. Never reuse column positions from a previous file.
+  const [header = []] = parseCSV(text, preset.delimiter, true);
+  const c = resolveColumns(header, preset);
+  const comma = preset.decimal === ",";
+  const number = comma ? /^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/ : /^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
+  return parseCSV(text, preset.delimiter).slice(1).map((row, i) => {
+    if (row.length !== header.length) throw new Error("Unexpected column count in CSV row " + (i + 2));
+    const raw = (row[c.date] || "").trim();
+    const date = preset.dateFormat === "DD/MM/YYYY"
+      ? (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(raw) && dateOf(raw))
+      : (/^\d{4}-\d{2}-\d{2}$/.test(raw) && raw);
+    if (!date || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+      throw new Error("Invalid date in CSV row " + (i + 2));
+    }
+    const value = col => {
+      const s = (row[col] || "").replace(/[€\s]/g, "");
+      if (!s) return 0;
+      const n = Number(comma ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, ""));
+      if (!number.test(s) || !Number.isFinite(n)) throw new Error("Invalid amount in CSV row " + (i + 2));
+      return n;
+    };
+    const amount = preset.amount ? value(c.amount) : value(c.credit) - Math.abs(value(c.debit));
+    return { date, amount, note: (row[c.note] || "").trim().slice(0, 120) };
+  }).filter(r => r.amount !== 0);
+}
+
+function importRows(rows) {
+  if (!rows.length) { toast("No transactions to import"); return; }
+  const seen = new Set(D().ledger.map(e => `${e.date}|${Math.abs(e.amount).toFixed(2)}|${(e.note || "").slice(0, 40)}`));
+  const fresh = rows.filter(r => !seen.has(`${r.date}|${Math.abs(r.amount).toFixed(2)}|${r.note.slice(0, 40)}`));
+  if (!fresh.length) { toast(`${rows.length} transactions read; all were already imported`); return; }
+  const g = fresh.filter(r => r.amount < 0).reduce((a, r) => a - r.amount, 0), i = fresh.filter(r => r.amount > 0).reduce((a, r) => a + r.amount, 0);
+  if (!confirm(`Import ${fresh.length} new transactions (${rows.length - fresh.length} duplicates skipped)?\nExpenses ${g.toFixed(2)} € · Income ${i.toFixed(2)} €\nFrom ${fresh.map(r => r.date).sort()[0]} to ${fresh.map(r => r.date).sort().at(-1)}`)) return;
+  // unassigned account: statement is history and should not alter the current balance you have recorded
+  fresh.forEach(r => M.life.addMove({ type: r.amount < 0 ? "expense" : "income", amount: Math.abs(r.amount), category: "Uncategorized", note: r.note, date: r.date, account: "" }));
+  save(); toast(`${fresh.length} transactions imported: categorize them in Finances`); render(true);
+}
+
+function newMapping(text, onSave) {
+  const delimiter = delimiterOf(text);
+  const fields = [["date", "Date"], ["amount", "Amount (or choose debit and credit below)"],
+    ["debit", "Debit"], ["credit", "Credit"], ["note", "Payee or description (optional)"]];
+  const columns = sep => {
+    const [header = []] = parseCSV(text, sep, true);
+    return [["", "—"], ...header.map(s => s.trim()).filter(Boolean).map(s => [s, s])];
+  };
+  const options = columns(delimiter);
+  M.modal("Map CSV columns", [
+    { name: "name", label: "Preset name", req: true },
+    { name: "delimiter", label: "Column separator", type: "select", value: delimiter,
+      options: [[";", "Semicolon"], [",", "Comma"], ["\t", "Tab"]] },
+    { name: "decimal", label: "Decimal separator", type: "select", value: delimiter === ";" ? "," : ".",
+      options: [[",", "Comma"], [".", "Point"]] },
+    { name: "dateFormat", label: "Date format", type: "select",
+      options: [["DD/MM/YYYY", "DD/MM/YYYY"], ["YYYY-MM-DD", "YYYY-MM-DD"]] },
+    ...fields.map(([name, label]) => ({ name, label, type: "select", options }))
+  ], preset => {
+    try {
+      preset.name = preset.name.trim();
+      if (!preset.name) throw new Error("Enter a preset name.");
+      const rows = readStatement(text, preset);
+      const presets = D().settings.csv_presets ||= [];
+      const index = presets.findIndex(p => p.name === preset.name);
+      if (index >= 0 && !confirm("Replace the saved preset “" + preset.name + "”?")) return false;
+      if (index >= 0) presets[index] = preset;
+      else presets.push(preset);
+      save();
+      onSave(preset.name);
+      if (rows.length) importRows(rows);
+      else toast("Preset saved. No transactions to import.");
+    } catch (er) { toast(er.message); return false; }
+  }, "Save preset and preview");
+  const form = $("#modal form");
+  form.elements.delimiter.onchange = e => {
+    const choices = columns(e.target.value);
+    for (const [name] of fields) form.elements[name].replaceChildren(...choices.map(([value, label]) => new Option(label, value)));
+  };
+}
+
 const vf = VIEWS.finanzas;
-VIEWS.finanzas = () => vf().replace(/(<div class="grid[^>]*>)/, `$1<div class="card span6 row wrap" data-noprov="action"><b>Do you have your bank statement?</b><span class="small muted">Download it as CSV from your online banking and import it: parsed in your browser, never uploaded anywhere. Detects duplicates.</span><span class="spacer"></span><label class="btn sm">Import CSV statement<input type="file" accept=".csv,text/csv" id="bankCSV" hidden></label></div>`);
+VIEWS.finanzas = () => vf().replace(/(<div class="grid[^>]*>)/, `$1<div class="card span6" data-noprov="action">
+  <h3>Bank statement</h3>
+  <p class="small muted">CSV files stay in your browser. Saved column mappings stay in your vault.</p>
+  <div class="f"><label for="bankPreset">Column mapping</label><select class="in" id="bankPreset"></select></div>
+  <label class="btn sm">Import CSV statement<input type="file" accept=".csv,text/csv" id="bankCSV" hidden></label>
+  <p class="small" role="alert" id="bankError" hidden></p>
+</div>`);
 const bf = BIND.finanzas;
 BIND.finanzas = v => {
   bf && bf(v);
-  const inp = $("#bankCSV", v);
+  const inp = $("#bankCSV", v), picker = $("#bankPreset", v), error = $("#bankError", v);
   if (!inp) return;
+  const refresh = selected => {
+    picker.replaceChildren(new Option("Automatic", ""), new Option("New mapping…", "new"));
+    (D().settings.csv_presets || []).forEach((p, i) => picker.add(new Option(p.name, String(i), false, p.name === selected)));
+  };
+  refresh();
+  picker.onchange = () => { error.hidden = true; };
   inp.onchange = async () => {
-    const file = inp.files[0];
+    const file = inp.files[0], choice = picker.value, data = D();
     if (!file) return;
+    inp.value = "";
+    error.hidden = true;
     try {
       let text = await file.text();
       if (text.includes("�")) text = new TextDecoder("windows-1252").decode(await file.arrayBuffer());
-      const rows = mapRows(parseCSV(text));
-      const seen = new Set(D().ledger.map(e => `${e.date}|${Math.abs(e.amount).toFixed(2)}|${(e.note || "").slice(0, 40)}`));
-      const fresh = rows.filter(r => !seen.has(`${r.date}|${Math.abs(r.amount).toFixed(2)}|${r.note.slice(0, 40)}`));
-      if (!fresh.length) { toast(`${rows.length} transactions read; all were already imported`); return; }
-      const g = fresh.filter(r => r.amount < 0).reduce((a, r) => a - r.amount, 0), i = fresh.filter(r => r.amount > 0).reduce((a, r) => a + r.amount, 0);
-      if (!confirm(`Import ${fresh.length} new transactions (${rows.length - fresh.length} duplicates skipped)?\nExpenses ${g.toFixed(2)} € · Income ${i.toFixed(2)} €\nFrom ${fresh.map(r => r.date).sort()[0]} to ${fresh.map(r => r.date).sort().at(-1)}`)) return;
-      // unassigned account: statement is history and should not alter the current balance you have recorded
-      fresh.forEach(r => M.life.addMove({ type: r.amount < 0 ? "expense" : "income", amount: Math.abs(r.amount), category: "Uncategorized", note: r.note, date: r.date, account: "" }));
-      save(); toast(`${fresh.length} transactions imported: categorize them in Finances`); render(true);
-    } catch (er) { toast(er.message); }
-    inp.value = "";
+      if (data !== D()) return;
+      if (choice === "new") return newMapping(text, refresh);
+      const preset = choice ? data.settings.csv_presets?.[Number(choice)] : null;
+      if (choice && !preset) throw new Error("The selected preset is no longer available.");
+      importRows(readStatement(text, preset));
+    } catch (er) {
+      error.textContent = er.message + " Choose New mapping… and select the file again.";
+      error.hidden = false;
+    }
   };
 };
-M.bank = { parseCSV, mapRows };
+M.bank = { parseCSV, mapRows, readStatement };
 })();

@@ -128,4 +128,34 @@ assert.equal(pst.light, "rojo"); assert.match(pst.block, /medicina rejected and 
 const tr = [{ specialist: "medicine", verdict: "aceptado" }, { specialist: "finance-768", verdict: "rechazado" }, { specialist: "finance", verdict: "rechazado" }, { specialist: "marketing", verdict: null }];
 pst = E.projectStatus(ps, [{ project: "p", ts: +new Date(2026, 10, 14) / 1000, subject: "x" }], [{ project: "p", training: tr }], now)[0];
 assert.ok(!/rejected/.test(pst.block)); assert.deepEqual(pst.spec, { accepted: ["medicine"], rejected: ["finance"], running: ["marketing"] });
+// Load the same browser code against a minimal, offline Cage shell.
+globalThis.window = { Cage: { st: {}, TABS: [], VIEWS: {}, BIND: {}, HOOKS: {} } };
+await import("../web/lifeui.js");
+const bank = window.Cage.bank;
+const preset = { name: "Demo", delimiter: ";", decimal: ",", dateFormat: "DD/MM/YYYY",
+  date: "Booking Date", debit: "Debit", credit: "Credit", note: "Payee" };
+const header = "Booking Date;Debit;Credit;Payee";
+assert.deepEqual(bank.readStatement(header, preset), []);
+assert.deepEqual(bank.readStatement("Payee;Credit;Booking Date;Debit", preset), []);
+assert.throws(() => bank.readStatement("Booking Date;Debit;Debit;Credit;Payee", preset), /Debit.*columns 2 and 3.*remap/i);
+assert.throws(() => bank.readStatement("Booking Date;Withdrawal;Credit;Payee", preset), /Debit.*missing.*remap/i);
+assert.throws(() => bank.readStatement("Booking Date;Debit;Credit", preset), /Payee.*missing/i);
+assert.deepEqual(bank.readStatement('\ufeffPayee;Credit;Booking Date;Debit\r\n"Shop; Demo";;02/03/2026;1.234,50\r\nRefund;10,25;04/03/2026;', preset), [
+  { date: "2026-03-02", amount: -1234.5, note: "Shop; Demo" },
+  { date: "2026-03-04", amount: 10.25, note: "Refund" }
+]);
+const single = { date: "Posted", amount: "Net", note: "Memo", delimiter: ",", decimal: ".", dateFormat: "YYYY-MM-DD" };
+assert.deepEqual(bank.readStatement('Posted,Net,Memo\n2026-01-03,"1,250.50","A, B"', single),
+  [{ date: "2026-01-03", amount: 1250.5, note: "A, B" }]);
+assert.throws(() => bank.readStatement(header + "\n31/02/2026;5,00;;Demo", preset), /date.*row 2/i);
+assert.throws(() => bank.readStatement(header + "\n01/02/2026;5.25;;Demo", preset), /amount.*row 2/i);
+assert.throws(() => bank.readStatement(header + "\n01/02/2026;5,25", preset), /column count.*row 2/i);
+assert.throws(() => bank.readStatement(header, { ...preset, credit: "Debit" }), /different/i);
+assert.deepEqual(bank.readStatement(header + "\n09/01/2026;15,20;;Demo"),
+  [{ date: "2026-01-09", amount: -15.2, note: "Demo" }]);
+assert.deepEqual(bank.readStatement("Date,Amount,Description\n2026-04-02,-9.50,Cafe"),
+  [{ date: "2026-04-02", amount: -9.5, note: "Cafe" }]);
+assert.deepEqual(bank.readStatement("Fecha\tImporte\tConcepto\n01/02/2026\t3,50\tPago"),
+  [{ date: "2026-02-01", amount: 3.5, note: "Pago" }]);
+
 console.log("engine ok");
